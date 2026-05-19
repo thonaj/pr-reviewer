@@ -1,0 +1,38 @@
+name: PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '**/*.cs'
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR Review - Clean Architecture & Security
+        uses: thonaj/pr-reviewer@v1
+        with:
+          # Required: Your LLM provider API key
+          api_key: ${{ secrets.LLM_API_KEY }}
+          
+          # Optional: LLM provider (default: openai)
+          # Supported: openai, anthropic, google, grok, deepseek
+          llm_provider: openai
+          
+          # Optional: Model name (uses provider defaults if not specified)
+          # model: gpt-4o
+          
+          # Optional: Minimum severity to report (default: warning)
+          severity_threshold: warning
+          
+          # Optional: Maximum files to analyze (default: 20)
+          max_files: 20
+          
+          # Optional: Toggle checks on/off (default: true)
+          check_architecture: true
+          check_security: true
+          
+          # Optional: Toggle comment posting (default: true)
+          post_inline_comments: true
+          post_summary_comment: true

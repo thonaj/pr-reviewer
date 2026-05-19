@@ -1,0 +1,94 @@
+name: 'PR Reviewer'
+description: 'AI-powered PR review for Clean Architecture and Security in C# codebases'
+author: 'thonaj'
+
+branding:
+  icon: 'check-circle'
+  color: 'blue'
+
+inputs:
+  llm_provider:
+    description: 'LLM provider to use (openai, anthropic, google, grok, deepseek)'
+    required: false
+    default: 'openai'
+  api_key:
+    description: 'API key for the selected LLM provider'
+    required: true
+  model:
+    description: 'Model name (provider-specific, uses defaults if not specified)'
+    required: false
+  github_token:
+    description: 'GitHub token for API access'
+    required: false
+    default: ${{ github.token }}
+  severity_threshold:
+    description: 'Minimum severity to report (info, warning, error)'
+    required: false
+    default: 'warning'
+  max_files:
+    description: 'Maximum number of files to analyze'
+    required: false
+    default: '20'
+  check_architecture:
+    description: 'Check for Clean Architecture violations'
+    required: false
+    default: 'true'
+  check_security:
+    description: 'Check for security vulnerabilities'
+    required: false
+    default: 'true'
+  post_inline_comments:
+    description: 'Post inline comments on the PR'
+    required: false
+    default: 'true'
+  post_summary_comment:
+    description: 'Post a summary comment on the PR'
+    required: false
+    default: 'true'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '9.0.x'
+
+    - name: Restore dependencies
+      shell: bash
+      run: |
+        cd ${{ github.action_path }}
+        dotnet restore src/PrReviewer/PrReviewer.csproj
+
+    - name: Build
+      shell: bash
+      run: |
+        cd ${{ github.action_path }}
+        dotnet build src/PrReviewer/PrReviewer.csproj -c Release --no-restore
+
+    - name: Run PR Review
+      shell: bash
+      env:
+        LLM_API_KEY: ${{ inputs.api_key }}
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+      run: |
+        cd ${{ github.action_path }}
+        dotnet run --project src/PrReviewer/PrReviewer.csproj -- \
+          --provider "${{ inputs.llm_provider }}" \
+          --api-key "${{ inputs.api_key }}" \
+          ${{ inputs.model && format('--model "{0}"', inputs.model) || '' }} \
+          --github-token "${{ inputs.github_token }}" \
+          --owner "${{ github.repository_owner }}" \
+          --repo "${{ github.event.repository.name }}" \
+          --pr "${{ github.event.pull_request.number }}" \
+          --severity "${{ inputs.severity_threshold }}" \
+          --max-files "${{ inputs.max_files }}" \
+          ${{ inputs.check_architecture == 'true' && '' || '--no-architecture' }} \
+          ${{ inputs.check_security == 'true' && '' || '--no-security' }} \
+          ${{ inputs.post_inline_comments == 'true' && '' || '--no-inline' }} \
+          ${{ inputs.post_summary_comment == 'true' && '' || '--no-summary' }}
